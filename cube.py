@@ -22,9 +22,15 @@ class Cube:
         }
 
     def Move(self, Rotation):
-        cp = self.state["Cp"][:]
-        ep = self.state["Ep"][:]
 
-        self.state["Cp"] = [cp[i] for i in Rotations[Rotation]["Cp"]]
-        self.state["Ep"] = [ep[i] for i in Rotations[Rotation]["Ep"]]
-       
+        print("Move:", Rotation)
+        print("Before Move:", self.state["Eo"])
+
+        ep = self.state["Ep"][:]
+        eo = self.state["Eo"][:]
+
+        for i in range(12):
+            self.state["Ep"][i] = ep[Rotations[Rotation]["Ep"][i]]
+            self.state["Eo"][i] = (eo[Rotations[Rotation]["Ep"][i]] + Rotations[Rotation]["Eo"][i]) % 2
+
+        print("After Move:", self.state["Eo"])

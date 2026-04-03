@@ -1,3 +1,6 @@
+import math
+from random import choice, shuffle
+
 from vpython import *
 from cube import Cube
 
@@ -9,9 +12,6 @@ thickness = 0.02
 
 cube = Cube()
 
-# =========================
-# 色マップ
-# =========================
 color_map = {
     "U": color.white,
     "D": color.yellow,
@@ -21,174 +21,144 @@ color_map = {
     "L": color.orange
 }
 
-# =========================
-# コーナー定義
-# =========================
-
-corner_pos = [
-    vector(1,1,1),      # 0 UFR
-    vector(-1,1,1),     # 1 UFL
-    vector(-1,1,-1),    # 2 UBL
-    vector(1,1,-1),     # 3 UBR
-    vector(1,-1,1),     # 4 DFR
-    vector(-1,-1,1),    # 5 DFL
-    vector(-1,-1,-1),   # 6 DBL
-    vector(1,-1,-1),    # 7 DBR
+#エッジ
+edgePositions = [
+    vector(1,1,0),    # 0 UR
+    vector(0,1,1),    # 1 UF
+    vector(-1,1,0),   # 2 UL
+    vector(0,1,-1),   # 3 UB
+    vector(1,-1,0),   # 4 DR
+    vector(0,-1,1),   # 5 DF
+    vector(-1,-1,0),  # 6 DL
+    vector(0,-1,-1),  # 7 DB
+    vector(1,0,1),    # 8 FR
+    vector(-1,0,1),   # 9 FL
+    vector(-1,0,-1),  # 10 BL
+    vector(1,0,-1),   # 11 BR
 ]
 
-corner_colors = [
-    ["U","F","R"],
-    ["U","L","F"],
-    ["U","B","L"],
-    ["U","R","B"],
-    ["D","R","F"],
-    ["D","F","L"],
-    ["D","L","B"],
-    ["D","B","R"],
+edgeColors = [
+    ["U","R"],
+    ["U","F"],
+    ["U","L"],
+    ["U","B"],
+    ["D","R"],
+    ["D","F"],
+    ["D","L"],
+    ["D","B"],
+    ["F","R"],
+    ["F","L"],
+    ["B","L"],
+    ["B","R"],
 ]
 
-corner_faces = [
-    ["U","F","R"],
-    ["U","L","F"],
-    ["U","B","L"],
-    ["U","R","B"],
-    ["D","R","F"],
-    ["D","F","L"],
-    ["D","L","B"],
-    ["D","B","R"],
-]
+def createEdge(pos):
+    body = box(pos=edgePositions[pos], size=vector(size,size,size), color=color.black)
 
-# =========================
-# Cubie生成（ローカル面保持）
-# =========================
+    part = cube.state["Ep"][pos]
+    orientation = cube.state["Eo"][pos]
 
-def create_cubie(pos):
-    body = box(pos=pos, size=vector(size,size,size), color=color.black)
+    stickers = edgeColors[part]
 
-    stickers = []
-    local_faces = []
+    if orientation % 2 == 1:
+        stickers = stickers[::-1]
 
-    if pos.y == 1:
-        stickers.append(box(pos=pos+vector(0,offset,0), size=vector(size,thickness,size)))
-        local_faces.append("U")
-    if pos.y == -1:
-        stickers.append(box(pos=pos+vector(0,-offset,0), size=vector(size,thickness,size)))
-        local_faces.append("D")
-    if pos.z == 1:
-        stickers.append(box(pos=pos+vector(0,0,offset), size=vector(size,size,thickness)))
-        local_faces.append("F")
-    if pos.z == -1:
-        stickers.append(box(pos=pos+vector(0,0,-offset), size=vector(size,size,thickness)))
-        local_faces.append("B")
-    if pos.x == 1:
-        stickers.append(box(pos=pos+vector(offset,0,0), size=vector(thickness,size,size)))
-        local_faces.append("R")
-    if pos.x == -1:
-        stickers.append(box(pos=pos+vector(-offset,0,0), size=vector(thickness,size,size)))
-        local_faces.append("L")
+    last4Edges = False
 
-    return {
-        "body": body,
-        "stickers": stickers,
-        "local_faces": local_faces
-    }
+    if pos >= 8:
+        last4Edges = True
+    
+    if edgePositions[pos].y != 0:
+        box(
+            pos = edgePositions[pos]+(offset * edgePositions[pos].y * vector(0,1,0)),
+            size = vector(size,thickness,size),
+            color = color_map[stickers[0]]
+        )
 
-corner_cubies = [create_cubie(pos) for pos in corner_pos]
+    if edgePositions[pos].z != 0:
+        box(
+            pos = edgePositions[pos]+(offset * edgePositions[pos].z * vector(0,0,1)),
+            size = vector(size,size,thickness),
+            color = color_map[stickers[0]] if last4Edges else color_map[stickers[1]]
+        )
+        
+    if edgePositions[pos].x != 0:
+        box(
+            pos = edgePositions[pos]+(offset * edgePositions[pos].x * vector(1,0,0)),
+            size = vector(thickness,size,size),
+            color = color_map[stickers[1]]
+        )
+    
+    return body
 
-# =========================
-# 面ベースねじれ（本質修正）
-# =========================
 
-def get_rotated_mapping(cubie_index, orientation):
 
-    base_faces = corner_faces[cubie_index]
-    base_colors = corner_colors[cubie_index]
-
-    mapping = {face: color for face, color in zip(base_faces, base_colors)}
-
-    if orientation == 0:
-        return mapping
-
-    if orientation == 1:
-        return {
-            base_faces[0]: mapping[base_faces[2]],
-            base_faces[1]: mapping[base_faces[0]],
-            base_faces[2]: mapping[base_faces[1]],
+#キー入力
+def keyInput(evt):
+    key = evt.key
+    global running
+    if key == "q":
+        running = False
+    if key == "u":
+        cube.Move("U")
+    if key == "U":
+        cube.Move("U'") * 3
+    elif key == "d":
+        cube.Move("D")
+    elif key == "D":
+        cube.Move("D'") * 3
+    elif key == "f":
+        cube.Move("F")
+    elif key == "F":
+        cube.Move("F'") * 3
+    elif key == "b":
+        cube.Move("B")
+    elif key == "B":
+        cube.Move("B'") * 3
+    elif key == "r":
+        cube.Move("R")
+    elif key == "R":
+        cube.Move("R'") * 3
+    elif key == "l":
+        cube.Move("L")
+    elif key == "L":
+        cube.Move("L'") * 3
+    if key == "s":
+        shuffle()
+    if key == "S":
+        cube.state = {
+            "Cp" : [0, 1, 2, 3, 4, 5, 6, 7],
+            "Co" : [0, 0, 0, 0, 0, 0, 0, 0],
+            "Ep" : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            "Eo" : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
+    
 
-    if orientation == 2:
-        return {
-            base_faces[0]: mapping[base_faces[1]],
-            base_faces[1]: mapping[base_faces[2]],
-            base_faces[2]: mapping[base_faces[0]],
-        }
+def shuffle():
+    moves = ["U", "D", "F", "B", "R", "L"]
+    scramble = []
 
-    print("!!! INVALID ORIENTATION:", orientation)
-    return mapping
+    for _ in range(20):
+        move = choice(moves)
+        cube.Move(move)
+        scramble.append(move)
 
-# =========================
-# render（完全デバッグ）
-# =========================
+    print("Shuffled",scramble)
 
-def render(cube, tag=""):
 
-    print("\n================ RENDER", tag, "================")
+scene = canvas(title="3D Cube", width=500, height=300, background=color.gray(0.5))
+scene.visible = True
+scene.bind('keydown', keyInput)
 
-    Cp = cube.state["Cp"]
-    Co = cube.state["Co"]
+running = True
+theta = 0
 
-    for i in range(8):
 
-        cubie_index = Cp[i]
-        orientation = Co[i]
 
-        cubie = corner_cubies[cubie_index]
-
-        print(f"\n--- POSITION {i} ---")
-        print("cubie_index:", cubie_index)
-        print("orientation:", orientation)
-
-        # --- 位置更新 ---
-        old_pos = cubie["body"].pos
-        new_pos = corner_pos[i]
-        delta = new_pos - old_pos
-
-        cubie["body"].pos = new_pos
-        for s in cubie["stickers"]:
-            s.pos += delta
-
-        # --- 色決定 ---
-        mapping = get_rotated_mapping(cubie_index, orientation)
-
-        print("mapping(face->color):", mapping)
-        print("local_faces:", cubie["local_faces"])
-        print("space_faces:", corner_faces[i])
-
-        for idx, s in enumerate(cubie["stickers"]):
-
-            local_face = cubie["local_faces"][idx]
-
-            print("  sticker#", idx)
-            print("    local_face:", local_face)
-
-            if local_face in mapping:
-                assigned_color = mapping[local_face]
-                print("    -> assign:", assigned_color)
-                s.color = color_map[assigned_color]
-            else:
-                print("    -> ERROR: face not found in mapping")
-
-# =========================
-# 初期状態
-# =========================
-
-render(cube, "INITIAL")
-
-# =========================
-# R回転テスト
-# =========================
-
-cube.state["Cp"] = [3,1,2,7,0,5,6,4]
-cube.state["Co"] = [2,0,0,1,1,0,0,2]
-
-render(cube, "AFTER R")
+while running:
+    rate(40)  # 60から10に下げてイベント処理を改善
+    for edge in range(12):
+        createEdge(edge)
+    theta += 0.005
+    scene.camera.pos = vector(5 * cos(theta), 3, 5 * sin(theta))
+    scene.camera.axis = vector(0,0,0) - scene.camera.pos
